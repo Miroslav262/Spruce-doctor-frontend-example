@@ -126,9 +126,22 @@ export default function useRasterMap({
         return () => {
             cancelled = true;
 
+            console.log("[RASTER CLEANUP]", {
+                id: createdLayer?._leaflet_id,
+                exists: createdLayer
+                    ? map.hasLayer(createdLayer)
+                    : false,
+                currentLayerId: layerRef.current?._leaflet_id
+            });
+
             if (createdLayer) {
                 if (map.hasLayer(createdLayer)) {
                     map.removeLayer(createdLayer);
+
+                    console.log("[RASTER REMOVED]", {
+                        id: createdLayer._leaflet_id,
+                        stillExists: map.hasLayer(createdLayer)
+                    });
                 }
 
                 if (layerRef.current === createdLayer) {
