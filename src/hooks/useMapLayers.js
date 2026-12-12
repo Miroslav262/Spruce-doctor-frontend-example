@@ -53,15 +53,6 @@ export default function useMapLayers(
             ? selectedIndex
             : indexNames[0] ?? null;
 
-    console.log("[MAP LAYERS]", {
-        activeLayer,
-        selectedIndex,
-        activeIndex,
-        indexNames,
-        indexBufferExists: Boolean(index.buffer),
-        indexBufferSize: index.buffer?.byteLength
-    });
-
     const index = useRaster(
         analysis?.id,
         activeIndex,
@@ -80,6 +71,15 @@ export default function useMapLayers(
         onError,
         getForestAnalysisRaster
     );
+
+    console.log("[MAP LAYERS]", {
+        activeLayer,
+        selectedIndex,
+        activeIndex,
+        indexNames,
+        indexBufferExists: Boolean(index.buffer),
+        indexBufferSize: index.buffer?.byteLength
+    });
 
     return {
         activeLayer,
