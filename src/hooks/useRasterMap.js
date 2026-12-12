@@ -38,9 +38,21 @@ export default function useRasterMap({
 
         const createLayer = async () => {
             try {
-                const georaster = await parseGeoraster(
-                    buffer.slice(0)
-                );
+                const georaster = await parseGeoraster(buffer.slice(0));
+
+                console.log("[GEORASTER PARSED]", {
+                    width: georaster.width,
+                    height: georaster.height,
+                    numberOfRasters: georaster.numberOfRasters,
+                    noDataValue: georaster.noDataValue,
+                    projection: georaster.projection,
+                    xmin: georaster.xmin,
+                    xmax: georaster.xmax,
+                    ymin: georaster.ymin,
+                    ymax: georaster.ymax,
+                    min: georaster.mins,
+                    max: georaster.maxs
+                });
 
                 if (cancelled) return;
 
@@ -76,6 +88,12 @@ export default function useRasterMap({
                 if (cancelled) return;
 
                 map.addLayer(createdLayer);
+                console.log("[LEAFLET LAYER ADDED]", {
+                    id: createdLayer._leaflet_id,
+                    activeLayer,
+                    bufferSize: buffer.byteLength,
+                    layerCount: map.hasLayer(createdLayer)
+                });
 
                 layerRef.current = createdLayer;
 

@@ -29,17 +29,6 @@ function MapContents({
                          onMove,
                          onClose
                      }) {
-    console.log("[MAP CONTENTS]", {
-        activeLayer: layers.activeLayer,
-        selectedIndex: layers.selectedIndex,
-
-        indexBufferExists: Boolean(layers.buffers.index),
-        indexBufferSize: layers.buffers.index?.byteLength ?? null,
-
-        trafficBufferExists: Boolean(layers.buffers.traffic),
-        trafficBufferSize: layers.buffers.traffic?.byteLength ?? null
-    });
-
     useRasterMap({
         layers,
         opacity,
