@@ -74,15 +74,28 @@ export default function useRasterMap({
                 if (cancelled) return;
 
                 map.addLayer(createdLayer);
-                console.log("[LEAFLET LAYER INFO]", {
-                    id: createdLayer._leaflet_id,
-                    pane: createdLayer.options.pane,
-                    zIndex: createdLayer.options.zIndex,
-                    opacity: createdLayer.options.opacity,
+                console.log("[RASTER CANVAS]", {
+                    layerId: createdLayer._leaflet_id,
                     container: createdLayer.getContainer(),
-                    paneElement: map.getPane(
-                        createdLayer.options.pane || "tilePane"
-                    )
+                    canvases: createdLayer.getContainer()
+                        ?.querySelectorAll("canvas").length,
+                    tiles: createdLayer.getContainer()
+                        ?.querySelectorAll(".leaflet-tile").length,
+                    bounds: createdLayer.getBounds()
+                });
+                createdLayer.on("load", () => {
+                    const canvases = createdLayer
+                        .getContainer()
+                        ?.querySelectorAll("canvas");
+
+                    console.log("[RASTER DRAW RESULT]", {
+                        layerId: createdLayer._leaflet_id,
+                        canvasCount: canvases?.length,
+                        canvasSizes: Array.from(canvases || []).map(canvas => ({
+                            width: canvas.width,
+                            height: canvas.height
+                        }))
+                    });
                 });
 
                 layerRef.current = createdLayer;
