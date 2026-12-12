@@ -25,6 +25,41 @@ export default function useRasterMap({
     const buffer = layers.buffers[activeLayer];
 
     useEffect(() => {
+        function inspectLayers(event) {
+            const rasterLayers = [];
+            const allLayers = [];
+
+            map.eachLayer(layer => {
+                allLayers.push({
+                    id: layer._leaflet_id,
+                    type: layer.constructor?.name,
+                    isGeoRaster: layer instanceof GeoRasterLayer,
+                    hasRedraw: typeof layer.redraw === "function"
+                });
+
+                if (layer instanceof GeoRasterLayer) {
+                    rasterLayers.push(layer);
+                }
+            });
+
+            console.log(`[MAP ${event.type}]`, {
+                zoom: map.getZoom(),
+                rasterCount: rasterLayers.length,
+                rasterIds: rasterLayers.map(layer => layer._leaflet_id),
+                allLayers
+            });
+        }
+
+        map.on("zoomstart", inspectLayers);
+        map.on("zoomend", inspectLayers);
+
+        return () => {
+            map.off("zoomstart", inspectLayers);
+            map.off("zoomend", inspectLayers);
+        };
+    }, [map]);
+
+    useEffect(() => {
         if (!buffer) {
             return;
         }
