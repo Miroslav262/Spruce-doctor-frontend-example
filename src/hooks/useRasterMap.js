@@ -8,16 +8,21 @@ import proj4 from "proj4";
 
 window.proj4 = proj4;
 
-export default function RasterLayer({
-                                        buffer,
-                                        opacity = 1,
-                                        zIndex = 1,
-                                        fitKey,
-                                        fittedKeyRef
-                                    }) {
+export default function useRasterMap({
+                                         layers,
+                                         opacity,
+                                         fitKey,
+                                         fittedKeyRef
+                                     }) {
     const map = useMap();
 
     const layerRef = useRef(null);
+    const opacityRef = useRef(opacity);
+
+    opacityRef.current = opacity;
+
+    const activeLayer = layers.activeLayer;
+    const buffer = layers.buffers[activeLayer];
 
     useEffect(() => {
         if (!buffer) {
@@ -60,8 +65,8 @@ export default function RasterLayer({
 
                 createdLayer = new GeoRasterLayer({
                     georaster,
-                    opacity,
-                    zIndex,
+                    opacity: opacityRef.current,
+                    zIndex: 1,
                     resolution: 512,
                     resampleMethod: "nearest",
                     updateWhenZooming: false,
@@ -73,7 +78,6 @@ export default function RasterLayer({
                 }
 
                 createdLayer.addTo(map);
-
                 layerRef.current = createdLayer;
 
                 console.log("[RASTER ADDED]", {
@@ -82,7 +86,10 @@ export default function RasterLayer({
                     bounds: createdLayer.getBounds()
                 });
 
-                if (!fittedKeyRef || fittedKeyRef.current !== fitKey) {
+                if (
+                    !fittedKeyRef ||
+                    fittedKeyRef.current !== fitKey
+                ) {
                     map.fitBounds(createdLayer.getBounds(), {
                         padding: [24, 24]
                     });
@@ -123,7 +130,6 @@ export default function RasterLayer({
     }, [
         buffer,
         map,
-        zIndex,
         fitKey,
         fittedKeyRef
     ]);
@@ -133,21 +139,20 @@ export default function RasterLayer({
             layerRef.current.setOpacity(opacity);
         }
     }, [opacity]);
-
-    return null;
 }
 
+
 function logRasterLayers(map, stage) {
-    const layers = [];
+    const rasterLayers = [];
 
     map.eachLayer(layer => {
         if (layer instanceof GeoRasterLayer) {
-            layers.push(layer._leaflet_id);
+            rasterLayers.push(layer._leaflet_id);
         }
     });
 
     console.log(`[${stage}]`, {
-        count: layers.length,
-        layerIds: layers
+        count: rasterLayers.length,
+        layerIds: rasterLayers
     });
 }

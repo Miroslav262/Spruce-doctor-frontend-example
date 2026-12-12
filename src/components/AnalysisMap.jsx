@@ -6,14 +6,48 @@ import {
 } from "react-leaflet";
 
 import MapDrawing from "./map/MapDrawing";
-import MapRasterLayers from "./map/MapRasterLayers";
 import DrawingControls from "./map/DrawingControls";
 import AreaSummary from "./map/AreaSummary";
 
 import LayerPanel from "./LayerPanel";
 import GeoJsonPanel from "./GeoJsonPanel";
 
+import useRasterMap from "../hooks/useRasterMap";
+
 import { validatePolygon } from "../utils/geo";
+
+
+function MapContents({
+                         layers,
+                         opacity,
+                         fitProps,
+                         points,
+                         closed,
+                         drawing,
+                         invalid,
+                         onAdd,
+                         onMove,
+                         onClose
+                     }) {
+    useRasterMap({
+        layers,
+        opacity,
+        ...fitProps
+    });
+
+    return (
+        <MapDrawing
+            points={points}
+            closed={closed}
+            drawing={drawing}
+            invalid={invalid}
+            onAdd={onAdd}
+            onMove={onMove}
+            onClose={onClose}
+        />
+    );
+}
+
 
 export default function AnalysisMap({
                                         analysisId,
@@ -134,7 +168,10 @@ export default function AnalysisMap({
                             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                         />
 
-                        <MapDrawing
+                        <MapContents
+                            layers={layers}
+                            opacity={opacity}
+                            fitProps={fitProps}
                             points={points}
                             closed={closed}
                             drawing={drawing}
@@ -142,12 +179,6 @@ export default function AnalysisMap({
                             onAdd={addPoint}
                             onMove={movePoint}
                             onClose={closePolygon}
-                        />
-
-                        <MapRasterLayers
-                            layers={layers}
-                            opacity={opacity}
-                            fitProps={fitProps}
                         />
                     </MapContainer>
 
