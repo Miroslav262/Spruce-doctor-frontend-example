@@ -38,9 +38,7 @@ export default function useRasterMap({
                     buffer.slice(0)
                 );
 
-                if (cancelled) {
-                    return;
-                }
+                if (cancelled) return;
 
                 const noDataValue = georaster.noDataValue;
 
@@ -59,9 +57,7 @@ export default function useRasterMap({
                     georaster.noDataValue = null;
                 }
 
-                if (cancelled) {
-                    return;
-                }
+                if (cancelled) return;
 
                 createdLayer = new GeoRasterLayer({
                     georaster,
@@ -73,11 +69,10 @@ export default function useRasterMap({
                     keepBuffer: 0
                 });
 
-                if (cancelled) {
-                    return;
-                }
+                if (cancelled) return;
 
-                createdLayer.addTo(map);
+                map.addLayer(createdLayer);
+
                 layerRef.current = createdLayer;
 
                 console.log("[RASTER ADDED]", {
@@ -116,12 +111,14 @@ export default function useRasterMap({
         return () => {
             cancelled = true;
 
-            if (createdLayer && map.hasLayer(createdLayer)) {
-                map.removeLayer(createdLayer);
-            }
+            if (createdLayer) {
+                if (map.hasLayer(createdLayer)) {
+                    map.removeLayer(createdLayer);
+                }
 
-            if (layerRef.current === createdLayer) {
-                layerRef.current = null;
+                if (layerRef.current === createdLayer) {
+                    layerRef.current = null;
+                }
             }
 
             logRasterLayers(map, "AFTER REMOVE");
@@ -135,12 +132,13 @@ export default function useRasterMap({
     ]);
 
     useEffect(() => {
-        if (layerRef.current) {
-            layerRef.current.setOpacity(opacity);
-        }
-    }, [opacity]);
-}
+        const layer = layerRef.current;
 
+        if (layer && map.hasLayer(layer)) {
+            layer.setOpacity(opacity);
+        }
+    }, [opacity, map]);
+}
 
 function logRasterLayers(map, stage) {
     const rasterLayers = [];
