@@ -72,15 +72,6 @@ export default function useMapLayers(
         getForestAnalysisRaster
     );
 
-    console.log("[MAP LAYERS]", {
-        activeLayer,
-        selectedIndex,
-        activeIndex,
-        indexNames,
-        indexBufferExists: Boolean(index.buffer),
-        indexBufferSize: index.buffer?.byteLength
-    });
-
     return {
         activeLayer,
         setActiveLayer,

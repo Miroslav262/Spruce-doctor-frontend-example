@@ -25,12 +25,6 @@ export default function useRasterMap({
     const buffer = layers.buffers[activeLayer];
     const previousBufferRef = useRef(null);
 
-    console.log("[RASTER INPUT]", {
-        activeLayer,
-        bufferExists: Boolean(buffer),
-        bufferSize: buffer?.byteLength,
-        sameBuffer: previousBufferRef.current === buffer
-    });
 
     previousBufferRef.current = buffer;
 
@@ -77,24 +71,6 @@ export default function useRasterMap({
                     resampleMethod: "nearest",
                     updateWhenZooming: false,
                     keepBuffer: 0
-                });
-
-                createdLayer.on("loading", () => {
-                    console.log("[RASTER LOADING]", {
-                        zoom: map.getZoom(),
-                        id: createdLayer._leaflet_id
-                    });
-                });
-
-                createdLayer.on("load", () => {
-                    console.log("[RASTER LOAD]", {
-                        zoom: map.getZoom(),
-                        id: createdLayer._leaflet_id
-                    });
-                });
-
-                createdLayer.on("tileerror", event => {
-                    console.error("[RASTER TILE ERROR]", event);
                 });
 
                 if (cancelled) return;
