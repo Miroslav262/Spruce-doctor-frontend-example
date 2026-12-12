@@ -4,33 +4,35 @@ import { useMap } from "react-leaflet";
 
 import parseGeoraster from "georaster";
 import GeoRasterLayer from "georaster-layer-for-leaflet";
+import { fromArrayBuffer } from "geotiff";
+
 import proj4 from "proj4";
 
 window.proj4 = proj4;
 
-async function getTrafficColorFunction(georaster) {
-    const tiff = georaster._geotiff;
-
-    if (!tiff?.getImage) {
-        throw new Error(
-            "Не удалось получить исходный GeoTIFF для чтения ColorMap"
-        );
-    }
-
+async function getTrafficColorFunction(buffer, georaster) {
+    const tiff = await fromArrayBuffer(buffer.slice(0));
     const image = await tiff.getImage();
+
     const fileDirectory = image.fileDirectory;
 
-    const colorMap =
-        fileDirectory.ColorMap ??
-        (
-            typeof fileDirectory.loadValue === "function"
-                ? await fileDirectory.loadValue("ColorMap")
-                : null
-        );
+    let colorMap;
+
+    if (typeof fileDirectory.loadValue === "function") {
+        if (!fileDirectory.hasTag("ColorMap")) {
+            throw new Error(
+                "В GeoTIFF отсутствует цветовая таблица ColorMap"
+            );
+        }
+
+        colorMap = await fileDirectory.loadValue("ColorMap");
+    } else {
+        colorMap = fileDirectory.ColorMap;
+    }
 
     if (!colorMap || colorMap.length % 3 !== 0) {
         throw new Error(
-            "В GeoTIFF отсутствует корректная цветовая таблица ColorMap"
+            "Не удалось прочитать цветовую таблицу GeoTIFF"
         );
     }
 
@@ -43,7 +45,8 @@ async function getTrafficColorFunction(georaster) {
             value === undefined ||
             !Number.isFinite(value) ||
             value === noDataValue ||
-            value === 255
+            value === 255 ||
+            value === -1
         ) {
             return null;
         }
@@ -55,15 +58,15 @@ async function getTrafficColorFunction(georaster) {
         }
 
         const red = Math.round(
-            colorMap[index] * 255 / 65535
+            colorMap[index] / 257
         );
 
         const green = Math.round(
-            colorMap[index + colorCount] * 255 / 65535
+            colorMap[index + colorCount] / 257
         );
 
         const blue = Math.round(
-            colorMap[index + colorCount * 2] * 255 / 65535
+            colorMap[index + colorCount * 2] / 257
         );
 
         return `rgb(${red}, ${green}, ${blue})`;
@@ -74,6 +77,7 @@ function getGrayscaleColorFunction(georaster) {
     const min = georaster.mins[0];
     const max = georaster.maxs[0];
     const range = max - min;
+
     const noDataValue = georaster.noDataValue;
 
     return ([value]) => {
@@ -93,11 +97,14 @@ function getGrayscaleColorFunction(georaster) {
                 Math.min(1, (value - min) / range)
             );
 
-        const intensity = Math.round(normalized * 255);
+        const intensity = Math.round(
+            normalized * 255
+        );
 
         return `rgb(${intensity}, ${intensity}, ${intensity})`;
     };
 }
+
 
 export default function useRasterMap({
                                          layers,
@@ -108,9 +115,6 @@ export default function useRasterMap({
     const map = useMap();
 
     const layerRef = useRef(null);
-    const opacityRef = useRef(opacity);
-
-    opacityRef.current = opacity;
 
     const activeLayer = layers.activeLayer;
     const buffer = layers.buffers[activeLayer];
@@ -129,9 +133,31 @@ export default function useRasterMap({
 
                 if (cancelled) return;
 
+                const noDataValue = georaster.noDataValue;
+
+                if (
+                    noDataValue !== null &&
+                    noDataValue !== undefined
+                ) {
+                    georaster.values = georaster.values.map(band =>
+                        band.map(row =>
+                            Array.from(row, value =>
+                                value === noDataValue ? null : value
+                            )
+                        )
+                    );
+
+                    georaster.noDataValue = null;
+                }
+
+                if (cancelled) return;
+
                 const pixelValuesToColorFn =
                     activeLayer === "traffic"
-                        ? await getTrafficColorFunction(georaster)
+                        ? await getTrafficColorFunction(
+                            buffer,
+                            georaster
+                        )
                         : getGrayscaleColorFunction(georaster);
 
                 if (cancelled) return;
@@ -139,7 +165,7 @@ export default function useRasterMap({
                 createdLayer = new GeoRasterLayer({
                     georaster,
                     pixelValuesToColorFn,
-                    opacity: opacityRef.current,
+                    opacity,
                     zIndex: 1,
                     resolution: 512,
                     resampleMethod: "nearest",
@@ -164,6 +190,7 @@ export default function useRasterMap({
                         fittedKeyRef.current = fitKey;
                     }
                 }
+
             } catch (error) {
                 if (!cancelled) {
                     console.error(
@@ -189,6 +216,7 @@ export default function useRasterMap({
                 }
             }
         };
+
     }, [
         buffer,
         activeLayer,
