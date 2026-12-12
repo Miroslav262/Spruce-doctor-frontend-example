@@ -40,20 +40,6 @@ export default function useRasterMap({
             try {
                 const georaster = await parseGeoraster(buffer.slice(0));
 
-                console.log("[GEORASTER PARSED]", {
-                    width: georaster.width,
-                    height: georaster.height,
-                    numberOfRasters: georaster.numberOfRasters,
-                    noDataValue: georaster.noDataValue,
-                    projection: georaster.projection,
-                    xmin: georaster.xmin,
-                    xmax: georaster.xmax,
-                    ymin: georaster.ymin,
-                    ymax: georaster.ymax,
-                    min: georaster.mins,
-                    max: georaster.maxs
-                });
-
                 if (cancelled) return;
 
                 const noDataValue = georaster.noDataValue;
@@ -88,11 +74,15 @@ export default function useRasterMap({
                 if (cancelled) return;
 
                 map.addLayer(createdLayer);
-                console.log("[LEAFLET LAYER ADDED]", {
+                console.log("[LEAFLET LAYER INFO]", {
                     id: createdLayer._leaflet_id,
-                    activeLayer,
-                    bufferSize: buffer.byteLength,
-                    layerCount: map.hasLayer(createdLayer)
+                    pane: createdLayer.options.pane,
+                    zIndex: createdLayer.options.zIndex,
+                    opacity: createdLayer.options.opacity,
+                    container: createdLayer.getContainer(),
+                    paneElement: map.getPane(
+                        createdLayer.options.pane || "tilePane"
+                    )
                 });
 
                 layerRef.current = createdLayer;
