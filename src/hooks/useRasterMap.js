@@ -8,6 +8,97 @@ import proj4 from "proj4";
 
 window.proj4 = proj4;
 
+async function getTrafficColorFunction(georaster) {
+    const tiff = georaster._geotiff;
+
+    if (!tiff?.getImage) {
+        throw new Error(
+            "Не удалось получить исходный GeoTIFF для чтения ColorMap"
+        );
+    }
+
+    const image = await tiff.getImage();
+    const fileDirectory = image.fileDirectory;
+
+    const colorMap =
+        fileDirectory.ColorMap ??
+        (
+            typeof fileDirectory.loadValue === "function"
+                ? await fileDirectory.loadValue("ColorMap")
+                : null
+        );
+
+    if (!colorMap || colorMap.length % 3 !== 0) {
+        throw new Error(
+            "В GeoTIFF отсутствует корректная цветовая таблица ColorMap"
+        );
+    }
+
+    const colorCount = colorMap.length / 3;
+    const noDataValue = georaster.noDataValue;
+
+    return ([value]) => {
+        if (
+            value === null ||
+            value === undefined ||
+            !Number.isFinite(value) ||
+            value === noDataValue ||
+            value === 255
+        ) {
+            return null;
+        }
+
+        const index = Math.trunc(value);
+
+        if (index < 0 || index >= colorCount) {
+            return null;
+        }
+
+        const red = Math.round(
+            colorMap[index] * 255 / 65535
+        );
+
+        const green = Math.round(
+            colorMap[index + colorCount] * 255 / 65535
+        );
+
+        const blue = Math.round(
+            colorMap[index + colorCount * 2] * 255 / 65535
+        );
+
+        return `rgb(${red}, ${green}, ${blue})`;
+    };
+}
+
+function getGrayscaleColorFunction(georaster) {
+    const min = georaster.mins[0];
+    const max = georaster.maxs[0];
+    const range = max - min;
+    const noDataValue = georaster.noDataValue;
+
+    return ([value]) => {
+        if (
+            value === null ||
+            value === undefined ||
+            !Number.isFinite(value) ||
+            value === noDataValue
+        ) {
+            return null;
+        }
+
+        const normalized = range === 0
+            ? 0
+            : Math.max(
+                0,
+                Math.min(1, (value - min) / range)
+            );
+
+        const intensity = Math.round(normalized * 255);
+
+        return `rgb(${intensity}, ${intensity}, ${intensity})`;
+    };
+}
+
 export default function useRasterMap({
                                          layers,
                                          opacity,
@@ -23,46 +114,31 @@ export default function useRasterMap({
 
     const activeLayer = layers.activeLayer;
     const buffer = layers.buffers[activeLayer];
-    const previousBufferRef = useRef(null);
-
-
-    previousBufferRef.current = buffer;
 
     useEffect(() => {
-        if (!buffer) {
-            return;
-        }
+        if (!buffer) return;
 
         let cancelled = false;
         let createdLayer = null;
 
         const createLayer = async () => {
             try {
-                const georaster = await parseGeoraster(buffer.slice(0));
+                const georaster = await parseGeoraster(
+                    buffer.slice(0)
+                );
 
                 if (cancelled) return;
 
-                const noDataValue = georaster.noDataValue;
-
-                if (
-                    noDataValue !== null &&
-                    noDataValue !== undefined
-                ) {
-                    georaster.values = georaster.values.map(band =>
-                        band.map(row =>
-                            Array.from(row, value =>
-                                value === noDataValue ? null : value
-                            )
-                        )
-                    );
-
-                    georaster.noDataValue = null;
-                }
+                const pixelValuesToColorFn =
+                    activeLayer === "traffic"
+                        ? await getTrafficColorFunction(georaster)
+                        : getGrayscaleColorFunction(georaster);
 
                 if (cancelled) return;
 
                 createdLayer = new GeoRasterLayer({
                     georaster,
+                    pixelValuesToColorFn,
                     opacity: opacityRef.current,
                     zIndex: 1,
                     resolution: 512,
@@ -74,30 +150,6 @@ export default function useRasterMap({
                 if (cancelled) return;
 
                 map.addLayer(createdLayer);
-                console.log("[RASTER CANVAS]", {
-                    layerId: createdLayer._leaflet_id,
-                    container: createdLayer.getContainer(),
-                    canvases: createdLayer.getContainer()
-                        ?.querySelectorAll("canvas").length,
-                    tiles: createdLayer.getContainer()
-                        ?.querySelectorAll(".leaflet-tile").length,
-                    bounds: createdLayer.getBounds()
-                });
-                createdLayer.on("load", () => {
-                    const canvases = createdLayer
-                        .getContainer()
-                        ?.querySelectorAll("canvas");
-
-                    console.log("[RASTER DRAW RESULT]", {
-                        layerId: createdLayer._leaflet_id,
-                        canvasCount: canvases?.length,
-                        canvasSizes: Array.from(canvases || []).map(canvas => ({
-                            width: canvas.width,
-                            height: canvas.height
-                        }))
-                    });
-                });
-
                 layerRef.current = createdLayer;
 
                 if (
@@ -112,7 +164,6 @@ export default function useRasterMap({
                         fittedKeyRef.current = fitKey;
                     }
                 }
-
             } catch (error) {
                 if (!cancelled) {
                     console.error(
@@ -138,9 +189,9 @@ export default function useRasterMap({
                 }
             }
         };
-
     }, [
         buffer,
+        activeLayer,
         map,
         fitKey,
         fittedKeyRef
