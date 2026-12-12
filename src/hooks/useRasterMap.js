@@ -25,41 +25,6 @@ export default function useRasterMap({
     const buffer = layers.buffers[activeLayer];
 
     useEffect(() => {
-        function inspectLayers(event) {
-            const rasterLayers = [];
-            const allLayers = [];
-
-            map.eachLayer(layer => {
-                allLayers.push({
-                    id: layer._leaflet_id,
-                    type: layer.constructor?.name,
-                    isGeoRaster: layer instanceof GeoRasterLayer,
-                    hasRedraw: typeof layer.redraw === "function"
-                });
-
-                if (layer instanceof GeoRasterLayer) {
-                    rasterLayers.push(layer);
-                }
-            });
-
-            console.log(`[MAP ${event.type}]`, {
-                zoom: map.getZoom(),
-                rasterCount: rasterLayers.length,
-                rasterIds: rasterLayers.map(layer => layer._leaflet_id),
-                allLayers
-            });
-        }
-
-        map.on("zoomstart", inspectLayers);
-        map.on("zoomend", inspectLayers);
-
-        return () => {
-            map.off("zoomstart", inspectLayers);
-            map.off("zoomend", inspectLayers);
-        };
-    }, [map]);
-
-    useEffect(() => {
         if (!buffer) {
             return;
         }
@@ -104,6 +69,24 @@ export default function useRasterMap({
                     keepBuffer: 0
                 });
 
+                createdLayer.on("loading", () => {
+                    console.log("[RASTER LOADING]", {
+                        zoom: map.getZoom(),
+                        id: createdLayer._leaflet_id
+                    });
+                });
+
+                createdLayer.on("load", () => {
+                    console.log("[RASTER LOAD]", {
+                        zoom: map.getZoom(),
+                        id: createdLayer._leaflet_id
+                    });
+                });
+
+                createdLayer.on("tileerror", event => {
+                    console.error("[RASTER TILE ERROR]", event);
+                });
+
                 if (cancelled) return;
 
                 map.addLayer(createdLayer);
@@ -112,8 +95,7 @@ export default function useRasterMap({
 
                 console.log("[RASTER ADDED]", {
                     fitKey,
-                    leafletId: createdLayer._leaflet_id,
-                    bounds: createdLayer.getBounds()
+                    leafletId: createdLayer._leaflet_id
                 });
 
                 if (
@@ -128,8 +110,6 @@ export default function useRasterMap({
                         fittedKeyRef.current = fitKey;
                     }
                 }
-
-                logRasterLayers(map, "AFTER ADD");
 
             } catch (error) {
                 if (!cancelled) {
@@ -155,8 +135,6 @@ export default function useRasterMap({
                     layerRef.current = null;
                 }
             }
-
-            logRasterLayers(map, "AFTER REMOVE");
         };
 
     }, [
@@ -173,19 +151,4 @@ export default function useRasterMap({
             layer.setOpacity(opacity);
         }
     }, [opacity, map]);
-}
-
-function logRasterLayers(map, stage) {
-    const rasterLayers = [];
-
-    map.eachLayer(layer => {
-        if (layer instanceof GeoRasterLayer) {
-            rasterLayers.push(layer._leaflet_id);
-        }
-    });
-
-    console.log(`[${stage}]`, {
-        count: rasterLayers.length,
-        layerIds: rasterLayers
-    });
 }
