@@ -23,6 +23,16 @@ export default function useRasterMap({
 
     const activeLayer = layers.activeLayer;
     const buffer = layers.buffers[activeLayer];
+    const previousBufferRef = useRef(null);
+
+    console.log("[RASTER INPUT]", {
+        activeLayer,
+        bufferExists: Boolean(buffer),
+        bufferSize: buffer?.byteLength,
+        sameBuffer: previousBufferRef.current === buffer
+    });
+
+    previousBufferRef.current = buffer;
 
     useEffect(() => {
         if (!buffer) {
@@ -93,11 +103,6 @@ export default function useRasterMap({
 
                 layerRef.current = createdLayer;
 
-                console.log("[RASTER ADDED]", {
-                    fitKey,
-                    leafletId: createdLayer._leaflet_id
-                });
-
                 if (
                     !fittedKeyRef ||
                     fittedKeyRef.current !== fitKey
@@ -126,22 +131,9 @@ export default function useRasterMap({
         return () => {
             cancelled = true;
 
-            console.log("[RASTER CLEANUP]", {
-                id: createdLayer?._leaflet_id,
-                exists: createdLayer
-                    ? map.hasLayer(createdLayer)
-                    : false,
-                currentLayerId: layerRef.current?._leaflet_id
-            });
-
             if (createdLayer) {
                 if (map.hasLayer(createdLayer)) {
                     map.removeLayer(createdLayer);
-
-                    console.log("[RASTER REMOVED]", {
-                        id: createdLayer._leaflet_id,
-                        stillExists: map.hasLayer(createdLayer)
-                    });
                 }
 
                 if (layerRef.current === createdLayer) {
